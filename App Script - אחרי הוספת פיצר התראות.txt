@@ -1,0 +1,280 @@
+const SHEET_NAME = 'יומן תורים';
+
+function doPost(e) {
+  var lock = LockService.getDocumentLock();
+  var gotLock = lock.tryLock(30000); // המתנה עד 30 שניות
+  if (!gotLock) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: 'busy' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  try {
+    // קריאת נתונים
+    var data = {};
+    if (e.postData && e.postData.type === 'application/json') {
+      data = JSON.parse(e.postData.contents || '{}');
+    } else {
+      data = e.parameter || {};
+      if (data.json) data = JSON.parse(data.json);
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) {
+      return ContentService
+        .createTextOutput(JSON.stringify({ ok: false, error: 'sheet_not_found' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // נרמול ערכים מהקליינט
+    var dateKey = String(data.date || '').trim().replace(/\//g, '-'); // DD-MM-YYYY
+    var timeKey = String(data.time || '').trim();                     // HH:MM
+    var day = data.day || '';
+    var fullName = data.fullName || '';
+    var phoneNumber = data.phoneNumber || '';
+    var notes = data.notes || '';
+    var now = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd/MM/yyyy HH:mm:ss');
+
+    if (!dateKey || !timeKey) {
+      return ContentService
+        .createTextOutput(JSON.stringify({ ok: false, error: 'missing_params' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // פונקציות נרמול מהגיליון
+    function normalizeDateCell(cell) {
+      if (cell instanceof Date) {
+        return Utilities.formatDate(cell, 'Asia/Jerusalem', 'dd-MM-yyyy');
+      }
+      return String(cell || '').trim().replace(/\//g, '-');
+    }
+    function normalizeTimeCell(cell) {
+      if (cell instanceof Date) {
+        return Utilities.formatDate(cell, 'Asia/Jerusalem', 'HH:mm');
+      }
+      var s = String(cell || '').trim();
+      var m = s.match(/^(\d{1,2}):(\d{2})/);
+      if (m) {
+        return ('0' + m[1]).slice(-2) + ':' + m[2];
+      }
+      return s;
+    }
+
+    // בדיקת כפילות תחת נעילה (A=תאריך, C=שעה)
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      var rng = sheet.getRange(2, 1, lastRow - 1, Math.max(3, sheet.getLastColumn()));
+      var values = rng.getValues(); // A=Date, B=Day, C=Time
+      for (var i = 0; i < values.length; i++) {
+        var rowDate = normalizeDateCell(values[i][0]);
+        var rowTime = normalizeTimeCell(values[i][2]);
+        if (rowDate === dateKey && rowTime === timeKey) {
+          return ContentService
+            .createTextOutput(JSON.stringify({ ok: false, error: 'already_booked' }))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+    }
+
+    // פנוי -> הוספה
+    sheet.appendRow([dateKey, day, timeKey, fullName, phoneNumber, notes, now]);
+
+    // מיון
+    if (sheet.getLastRow() > 1) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn())
+        .sort([{ column: 1, ascending: true }, { column: 3, ascending: true }]);
+    }
+
+    // --- NEW: שליחת מייל HTML עם קישור WhatsApp ---
+    sendNewAppointmentNotification(fullName, phoneNumber, dateKey, timeKey);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: 'server_error', message: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+// --- NEW: פונקציה לשליחת מייל HTML עם קישור WhatsApp ---
+function sendNewAppointmentNotification(customerName, customerPhone, date, time) {
+  const ownerEmail = "business@gmail.com"; // החלף לכתובת של בעל העסק
+  const whatsappMessage = "איזה כיף הזמנתך אושרה!\nמחכה לראותך 💖";
+  const encodedMessage = encodeURIComponent(whatsappMessage);
+
+  // ניקוי מספר טלפון
+  const cleanedPhone = customerPhone.replace(/[^0-9]/g, '').replace(/^0/, '972'); // ישראל
+  const whatsappLink = `https://wa.me/${cleanedPhone}?text=${encodedMessage}`;
+
+  // --- HTML Email עם כפתור לחיץ ---
+  const emailBody = `
+<html>
+  <body>
+    <p>תור חדש התקבל!</p>
+    <ul>
+      <li>לקוח: ${customerName}</li>
+      <li>טלפון: ${customerPhone}</li>
+      <li>תאריך: ${date}</li>
+      <li>שעה: ${time}</li>
+    </ul>
+    <p>
+      <a href="${whatsappLink}" style="
+        display:inline-block;
+        padding:10px 20px;
+        background-color:#25D366;
+        color:white;
+        text-decoration:none;
+        border-radius:5px;
+        font-weight:bold;
+      ">שלח אישור ללקוח בוואטסאפ</a>
+    </p>
+  </body>
+</html>
+  `;
+
+  MailApp.sendEmail({
+    to: ownerEmail,
+    subject: "תור חדש התקבל!",
+    htmlBody: emailBody
+  });
+}
+
+function onEdit(e) {
+  const sheet = e.source.getSheetByName('יומן תורים');
+const range = sheet.getRange(2, 1, sheet.getLastRow()-1, sheet.getLastColumn());
+range.sort([
+  { column: 1, ascending: true }, 
+  { column: 3, ascending: true }
+]);   // מיון לפי עמודה A + C
+}
+
+function onChange(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sheet) return;
+
+  // קובע את הטווח עם כל השורות והעמודות הקיימות (שורה 2 ומטה אם יש כותרות בשורה 1)
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return; // אין נתונים למיין
+
+const range = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
+range.sort([
+  { column: 1, ascending: true }, 
+  { column: 3, ascending: true }
+]);
+}
+
+function doGet(e) {
+  // Check if this is a request to get appointments
+  if (e.parameter.action === 'getAppointments') {
+    return getAppointments();
+  }
+  
+  // Your existing POST handling code should remain here
+  // ... existing code for handling form submissions ...
+}
+
+function getAppointments() {
+  try {
+    // Get the spreadsheet and sheet
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = spreadsheet.getActiveSheet();
+    
+    // Get all data from the sheet
+    const data = sheet.getDataRange().getValues();
+    
+    // Skip header row and process data
+    const appointments = [];
+    
+    for (let i = 1; i < data.length; i++) { // Start from 1 to skip header
+      const row = data[i];
+      
+      // Assuming your columns are: Date, Day, Time, Full Name, Phone Number, Notes
+      // Adjust these indices based on your actual column order
+      const date = row[0]; // Date column
+      const time = row[2]; // Time column
+      
+      // Only include if both date and time exist
+      if (date && time) {
+        // Format date to DD-MM-YYYY format
+        let formattedDate;
+        if (date instanceof Date) {
+          formattedDate = Utilities.formatDate(date, Session.getScriptTimeZone(), 'dd-MM-yyyy');
+        } else {
+          // If it's already a string, try to parse and format it
+          try {
+            const dateObj = new Date(date);
+            formattedDate = Utilities.formatDate(dateObj, Session.getScriptTimeZone(), 'dd-MM-yyyy');
+          } catch (error) {
+            // If parsing fails, use the original string
+            formattedDate = date;
+          }
+        }
+        
+        // Format time to HH:MM format
+        let formattedTime;
+        if (time instanceof Date) {
+          formattedTime = Utilities.formatDate(time, Session.getScriptTimeZone(), 'HH:mm');
+        } else {
+          // If it's already a string, try to parse and format it
+          try {
+            const timeObj = new Date('2000-01-01 ' + time);
+            formattedTime = Utilities.formatDate(timeObj, Session.getScriptTimeZone(), 'HH:mm');
+          } catch (error) {
+            // If parsing fails, use the original string
+            formattedTime = time;
+          }
+        }
+        
+        appointments.push({
+          date: formattedDate,
+          time: formattedTime
+        });
+      }
+    }
+    
+    // Return JSON response
+    return ContentService
+      .createTextOutput(JSON.stringify({ appointments: appointments }))
+      .setMimeType(ContentService.MimeType.JSON);
+      
+  } catch (error) {
+    // Return error response
+    return ContentService
+      .createTextOutput(JSON.stringify({ 
+        error: 'Failed to fetch appointments',
+        details: error.toString() 
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+// פונקציה לבדיקה ידנית
+function testAddRow() {
+  const testData = {
+    date: '15 בינואר',
+    day: 'שני',
+    time: '10:00',
+    fullName: 'בדיקה',
+    phoneNumber: '050-1234567',
+    notes: 'זהו בדיקה'
+  };
+  
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  
+  const now = new Date();
+  sheet.appendRow([
+    testData.date,           // עמודה A - תאריך
+    testData.day,            // עמודה B - יום
+    testData.time,           // עמודה C - שעה
+    testData.fullName,       // עמודה D - שם מלא
+    testData.phoneNumber,    // עמודה E - טלפון
+    testData.notes,          // עמודה F - הערות
+    now                      // עמודה G - זמן ביצוע ההזמנה
+  ]);

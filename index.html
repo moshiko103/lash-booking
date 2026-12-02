@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מיכל לוי הרמת ריסים וגבות</title>
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link rel="stylesheet" href="css/index_style.css">
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="side-image-placeholder"><img src="images/title2.png" id="side-img"></div>
+      <div class="vertical-divider"></div>
+      <div class="logo-placeholder"><img src="images/logonew.png" id="logo-img"></div>
+    </div>
+    <nav>
+      <a class="icon-btn icon-btn-wide" title="Book Appointment" href="booking.html"  rel="noopener noreferrer"><i class="fas fa-calendar-check"></i><span class="btn-text">הזמנת תור</span></a>
+      <a class="icon-btn" title="WhatsApp" href="https://wa.me/972545221063" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp"></i></a>
+      <a class="icon-btn" title="Phone" href="tel:+972545221063" target="_blank" rel="noopener noreferrer"><i class="fas fa-phone"></i></a>
+      <a class="icon-btn" title="Instagram" href="https://www.instagram.com/michal.levy12?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==" target="_blank" rel="noopener noreferrer"><i class="fab fa-instagram"></i></a>
+      <a class="icon-btn" title="Facebook" href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer"><i class="fab fa-facebook-f"></i></a>
+      <a class="icon-btn" title="Waze" href="https://waze.com/ul/hsv8wpt02q&navigate=yes" target="_blank" rel="noopener noreferrer"><i class="fab fa-waze"></i></a>
+    </nav>
+  </header>
+  <hr class="divider">
+  <main>
+    <section class="section">
+      <div class="section-title">על העסק</div>
+      <div style="height: 40px;"></div>
+    </section>
+    <section class="section">
+      <div class="section-title">העבודות שלי</div>
+      <div class="gallery" id="gallery">
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80" alt="Work 1"></div>
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&q=80" alt="Work 2"></div>
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1464983953574-0892a716854b?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1464983953574-0892a716854b?auto=format&fit=crop&w=800&q=80" alt="Work 3"></div>
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80" alt="Work 4"></div>
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=800&q=80" alt="Work 5"></div>
+        <div class="gallery-img"><img src="https://images.unsplash.com/photo-1519125323398-675f0ddb6308?auto=format&fit=crop&w=400&q=80" data-full="https://images.unsplash.com/photo-1519125323398-675f0ddb6308?auto=format&fit=crop&w=800&q=80" alt="Work 6"></div>
+      </div>
+    </section>
+  </main>
+  <!-- Modal for gallery -->
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <button class="modal-close" id="modalClose" title="Close"><i class="fas fa-times"></i></button>
+      <button class="modal-next" id="modalNext" title="Next"><i class="fas fa-chevron-left"></i></button>
+      <img class="modal-img" id="modalImg" src="" alt="Work">
+      <button class="modal-prev" id="modalPrev" title="Previous"><i class="fas fa-chevron-right"></i></button>
+    </div>
+  </div>
+ 
+  <script src="js/index_script.js"></script>
+</body>
+</html>
